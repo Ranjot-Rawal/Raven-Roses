@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -32,8 +32,15 @@ const pageIntros: Record<Exclude<PageRoute, "home">, { eyebrow: string; descript
   details: { eyebrow: "THE EMBLEM · THREAD BY THREAD", description: "A mark with meaning — in silhouette, stitch, and the cloth it lives upon." },
 };
 
+function routeHref(path: string): string {
+  const cleanPath = path.replace(/^\/+/, "");
+  return `${import.meta.env.BASE_URL}${cleanPath}`;
+}
+
 function pageForPath(pathname: string): PageRoute {
-  const path = pathname.replace(/\/+$/, "") || "/";
+  const basePath = new URL(import.meta.env.BASE_URL, window.location.origin).pathname.replace(/\/+$/, "");
+  const fullPath = pathname.replace(/\/+$/, "") || "/";
+  const path = (basePath && fullPath.startsWith(basePath) ? fullPath.slice(basePath.length) : fullPath) || "/";
   if (path === "/collection") return "collection";
   if (path === "/house") return "house";
   if (path === "/details") return "details";
@@ -58,7 +65,8 @@ function readSavedTheme(): boolean {
 }
 
 function App() {
-  const page = pageForPath(window.location.pathname);
+  const [pathname, setPathname] = useState(window.location.pathname);
+  const page = pageForPath(pathname);
   const [cart, setCart] = useState<CartLine[]>(readSavedCart);
   const [roseTheme, setRoseTheme] = useState(readSavedTheme);
   const [cartOpen, setCartOpen] = useState(false);
@@ -168,6 +176,19 @@ function App() {
   };
 
   const closeMobileNav = () => setMobileOpen(false);
+  const navigateTo = (event: MouseEvent<HTMLAnchorElement>, path: string) => {
+    event.preventDefault();
+    window.history.pushState({}, "", routeHref(path));
+    setPathname(window.location.pathname);
+    setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   return (
     <div className={`site-shell${roseTheme ? " rose-mode" : ""}`}>
@@ -185,15 +206,15 @@ function App() {
           </>
         )}
         <header className="site-header">
-          <a className="brand-lockup" href="/" aria-label="Raven & Roses home" onClick={closeMobileNav}>
+          <a className="brand-lockup" href={routeHref("")} aria-label="Raven & Roses home" onClick={closeMobileNav}>
             <span className="brand-mark"><img src={media.crest} alt="" /></span>
             <span className="brand-type"><span>RAVEN <i>&</i> ROSES</span><small>HOUSE OF THE UNCOMMON</small></span>
           </a>
           <nav className="desktop-nav" aria-label="Main navigation">
-            <a href="/" aria-current={page === "home" ? "page" : undefined}>Home</a>
-            <a href="/collection" aria-current={page === "collection" ? "page" : undefined}>The collection</a>
-            <a href="/house" aria-current={page === "house" ? "page" : undefined}>Our house</a>
-            <a href="/details" aria-current={page === "details" ? "page" : undefined}>The details</a>
+            <a href={routeHref("")} aria-current={page === "home" ? "page" : undefined} onClick={(event) => navigateTo(event, "")}>Home</a>
+            <a href={routeHref("collection")} aria-current={page === "collection" ? "page" : undefined} onClick={(event) => navigateTo(event, "collection")}>The collection</a>
+            <a href={routeHref("house")} aria-current={page === "house" ? "page" : undefined} onClick={(event) => navigateTo(event, "house")}>Our house</a>
+            <a href={routeHref("details")} aria-current={page === "details" ? "page" : undefined} onClick={(event) => navigateTo(event, "details")}>The details</a>
           </nav>
           <div className="header-actions">
             <button
@@ -221,10 +242,10 @@ function App() {
         <AnimatePresence>
           {mobileOpen && (
             <motion.nav className="mobile-nav" aria-label="Mobile navigation" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-              <a href="/" aria-current={page === "home" ? "page" : undefined} onClick={closeMobileNav}>Home <ArrowRight size={15} /></a>
-              <a href="/collection" aria-current={page === "collection" ? "page" : undefined} onClick={closeMobileNav}>The collection <ArrowRight size={15} /></a>
-              <a href="/house" aria-current={page === "house" ? "page" : undefined} onClick={closeMobileNav}>Our house <ArrowRight size={15} /></a>
-              <a href="/details" aria-current={page === "details" ? "page" : undefined} onClick={closeMobileNav}>The details <ArrowRight size={15} /></a>
+              <a href={routeHref("")} aria-current={page === "home" ? "page" : undefined} onClick={(event) => navigateTo(event, "")}>Home <ArrowRight size={15} /></a>
+              <a href={routeHref("collection")} aria-current={page === "collection" ? "page" : undefined} onClick={(event) => navigateTo(event, "collection")}>The collection <ArrowRight size={15} /></a>
+              <a href={routeHref("house")} aria-current={page === "house" ? "page" : undefined} onClick={(event) => navigateTo(event, "house")}>Our house <ArrowRight size={15} /></a>
+              <a href={routeHref("details")} aria-current={page === "details" ? "page" : undefined} onClick={(event) => navigateTo(event, "details")}>The details <ArrowRight size={15} /></a>
             </motion.nav>
           )}
         </AnimatePresence>
@@ -270,7 +291,7 @@ function App() {
         <section className={`intro-band${page === "house" ? " house-intro" : ""}`} id="house">
           <p className="eyebrow eyebrow-dark"><span className="eyebrow-rule" /> THE HOUSE OF THE UNCOMMON</p>
           <p className="intro-line">{page === "house" ? <>A house of contrasts — where <em>shadow</em> meets <em>petal</em>, and the ordinary becomes its own kind of rare.</> : <>We find beauty in the in-between — where <em>shadow</em> meets <em>petal</em>, and the ordinary becomes its own kind of rare.</>}</p>
-          <a href={page === "home" ? "#details" : "/details"} className="text-link">A little about us <ArrowRight size={14} /></a>
+          <a href={page === "home" ? "#details" : routeHref("details")} className="text-link">A little about us <ArrowRight size={14} /></a>
         </section>
         {page === "house" && (
         <>
@@ -285,7 +306,7 @@ function App() {
             <article className="house-value"><span>02 / THE ROSE</span><h3>The rose remembers.</h3><p>A single note of crimson — soft in form, certain in spirit.</p></article>
             <article className="house-value"><span>03 / THE FEELING</span><h3>Never made to blend in.</h3><p>Quiet in confidence. Unmistakable in presence. Always your own.</p></article>
           </div>
-          <a href="/details" className="button button-dark house-values-link">The emblem, thread by thread <ArrowRight size={15} /></a>
+          <a href={routeHref("details")} className="button button-dark house-values-link">The emblem, thread by thread <ArrowRight size={15} /></a>
         </section>
         <section className="house-story">
           <div className="house-story-image-wrap">
@@ -298,7 +319,7 @@ function App() {
             <h2>For the<br /><em>uncommon.</em></h2>
             <p>A house is more than a mark on a garment. It is a point of view: a little shadow, a little petal, and a quiet invitation to keep your own counsel.</p>
             <p>Our emblem brings two natures into conversation. The raven holds its ground; the rose keeps its softness. Together, they speak to those who do not need to raise their voice to be seen.</p>
-            <a href="/collection" className="button button-gold">Explore the house edit <ArrowRight size={15} /></a>
+            <a href={routeHref("collection")} className="button button-gold">Explore the house edit <ArrowRight size={15} /></a>
             <div className="house-story-signature">R <span>&</span> R <small>HOUSE OF THE UNCOMMON</small></div>
           </div>
         </section>
@@ -387,7 +408,7 @@ function App() {
             <h2>A rose is<br />never <em>just a rose.</em></h2>
             <p className="story-body">The raven keeps watch. The rose remembers. Together, they speak to the ones who find their own way — quiet in their confidence, unmistakable in their presence.</p>
             <p className="story-body story-body-small">Each emblem is embroidered by hand in fine antique-gold thread and deep crimson. A considered weight of cotton. A softer kind of statement.</p>
-            <a href={page === "home" ? "#collection" : "/collection"} className="button button-dark">{page === "details" ? "Explore the full collection" : "Meet the signature tee"} <ArrowRight size={15} strokeWidth={1.5} /></a>
+            <a href={page === "home" ? "#collection" : routeHref("collection")} className="button button-dark">{page === "details" ? "Explore the full collection" : "Meet the signature tee"} <ArrowRight size={15} strokeWidth={1.5} /></a>
             <div className="story-signature">R <span>&</span> R <small>EST. MMXXIV</small></div>
           </div>
         </section>
@@ -398,7 +419,7 @@ function App() {
               <p className="eyebrow"><span className="eyebrow-rule" /> THE FINER THREAD</p>
               <h2 id="detail-craft-title">Details worth<br /><em>keeping.</em></h2>
               <p>Look closer: every part of the Raven & Roses signature is considered, from the emblem to the way it lives on each garment.</p>
-              <a href="/collection" className="detail-craft-link">Find your piece <ArrowRight size={14} /></a>
+              <a href={routeHref("collection")} className="detail-craft-link">Find your piece <ArrowRight size={14} /></a>
             </div>
             <div className="detail-craft-points">
               <article className="detail-craft-point"><span>01 / THE EMBLEM</span><h3>A study in contrast.</h3><p>A watchful raven, a single crimson rose, and one fine glint of antique gold — a mark that reveals more up close.</p></article>
@@ -413,7 +434,7 @@ function App() {
           <div className="atelier-ornament" aria-hidden="true">✳</div>
           <p className="eyebrow"><span className="eyebrow-rule" /> A NOTE FROM THE ATELIER</p>
           <p className="atelier-quote">“Wear what feels <em>like you.</em><br />Keep what feels <em>like it matters.</em>”</p>
-          <a href={page === "home" ? "#collection" : "/collection"} className="atelier-link">The first edition <ArrowRight size={14} /></a>
+          <a href={page === "home" ? "#collection" : routeHref("collection")} className="atelier-link">The first edition <ArrowRight size={14} /></a>
         </section>
           </>
         )}
@@ -421,15 +442,15 @@ function App() {
 
       <footer className="site-footer">
         <div className="footer-top">
-          <a className="brand-lockup footer-brand" href="/">
+          <a className="brand-lockup footer-brand" href={routeHref("")}>
             <span className="brand-mark"><img src={media.crest} alt="" /></span>
             <span className="brand-type"><span>RAVEN <i>&</i> ROSES</span><small>HOUSE OF THE UNCOMMON</small></span>
           </a>
           <p className="footer-line">For the beautifully<br /><em>uncommon.</em></p>
           <nav className="footer-nav" aria-label="Footer navigation">
-            <a href={page === "home" ? "#collection" : "/collection"}>Shop the edit</a>
-            <a href={page === "home" ? "#house" : "/house"}>The house</a>
-            <a href={page === "home" ? "#details" : "/details"}>The details</a>
+            <a href={page === "home" ? "#collection" : routeHref("collection")}>Shop the edit</a>
+            <a href={page === "home" ? "#house" : routeHref("house")}>The house</a>
+            <a href={page === "home" ? "#details" : routeHref("details")}>The details</a>
             <button onClick={() => setCartOpen(true)}>Your bag ({itemCount})</button>
           </nav>
         </div>
